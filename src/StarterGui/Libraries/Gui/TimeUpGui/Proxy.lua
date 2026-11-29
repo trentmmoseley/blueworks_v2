@@ -8,7 +8,7 @@ local RepStorage   = game:GetService("ReplicatedStorage")
 local RunService   = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
--- Players
+-- Player
 local Player       = Players.LocalPlayer
 local PlayerGui    = Player.PlayerGui
 

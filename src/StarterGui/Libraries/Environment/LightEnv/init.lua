@@ -145,6 +145,20 @@ local function updateAmbience()
         EnvSounds.Wind.Volume = 0
     end
 
+    -- The Tethered sequence's false scene has no ambient effects at all
+    if Player:GetAttribute("TetheredActive") == true then
+        EnvSounds.AmbienceOutdoor.Volume = 0
+        EnvSounds.AmbienceIndoor.Volume = 0
+        EnvSounds.Rain.Volume = 0
+        EnvSounds.Wind.Volume = 0
+
+        TheseParticles.Dust.ParticleEmitter.Enabled = false
+        TheseParticles.Snow.ParticleEmitter.Enabled = false
+        for _, pr in pairs(TheseParticles.Rain:GetChildren()) do
+            pr.Enabled = false
+        end
+    end
+
     -- Brainwashed players are cut off from the outside world: no ambience, no haze
     if Character:GetAttribute("beingBrainwashed") == true then
         ATM.Density = 0
@@ -166,6 +180,9 @@ end
 
 -- Updates lighting
 local function updateLighting()
+    -- The Tethered sequence's false scene controls its own lighting
+    if Player:GetAttribute("TetheredActive") == true then return end
+
     -- Brainwashed players see a fully lit world: no shadows, no darkness
     if Character:GetAttribute("beingBrainwashed") == true then
         Lighting.Ambient = Color3.new(1, 1, 1)

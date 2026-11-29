@@ -109,7 +109,7 @@ function Bobble.Function(dt)
     local QuarterLerp = LerpByFrame(1/4,dt)
 
     -- Runs only if player is in-game
-    if Player.Team ~= game.Teams.Spectators and (Character:GetAttribute("NodeID") or 0) == 0 and not Player:GetAttribute("ResultsActive") and not Player:GetAttribute("InitiationActive") then
+    if Player.Team ~= game.Teams.Spectators and (Character:GetAttribute("NodeID") or 0) == 0 and not Player:GetAttribute("ResultsActive") and not Player:GetAttribute("InitiationActive") and not Player:GetAttribute("TetheredActive") then
         local MovementType = Character:GetAttribute("MovementType")
         local inAir = Character:GetAttribute("inAir")
         local isMoving = Character:GetAttribute("rawInputDetected")

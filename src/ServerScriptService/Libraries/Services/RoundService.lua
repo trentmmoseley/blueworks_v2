@@ -9,7 +9,7 @@ local RoundService    = Knit.CreateService({
     Name = "RoundService",
     Client = {},
     Map = nil,
-    Subjects = {4075},
+    Subjects = {770},
 })
 
 local GameValues      = RepStorage.GameValues
@@ -32,7 +32,7 @@ local VOTE_DURATION   = 15
 local SUBENTITY_DECAY = 2
 
 local TIME_LIMITS     = {
-    Classic           = 60 * 15
+    Classic           = 15
 }
 
 local RESULT_MSGS     = {

@@ -68,6 +68,12 @@ function Perspective.Function(dt)
         return
     end
 
+    -- While the Tethered Time-Up sequence is playing the sequence owns the camera
+    if Player:GetAttribute("TetheredActive") == true then
+        WasGrabbed = Grabbed
+        return
+    end
+
     if not Grabbed and (WasGrabbed or Camera.CameraType == Enum.CameraType.Scriptable) then
         restoreCamera()
     else
