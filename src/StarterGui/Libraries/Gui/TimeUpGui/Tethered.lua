@@ -84,7 +84,7 @@ function Tethered.UI()
     -- The tone marks the switch into the false scene
     Camera.CameraType = Enum.CameraType.Scriptable
     Camera.CFrame = CFrame.lookAt(FS.Cams.Cam1.CFrame.Position, FSCharacter.Head.CFrame.Position)
-    Camera.FieldOfView = 30
+    Camera.FieldOfView = 10
 
     Lighting.Ambient = Color3.fromRGB(125, 134, 255)
     Lighting.Brightness = 1
@@ -103,6 +103,8 @@ function Tethered.UI()
     EnvSounds.Rain.Volume = 0
     EnvSounds.Wind.Volume = 0
 
+    Lighting.Atmosphere.Density = 0
+
     local TheseParticles = game.Workspace:FindFirstChild(AtmosParts.Name)
     if TheseParticles then
         TheseParticles.Dust.ParticleEmitter.Enabled = false
@@ -114,6 +116,51 @@ function Tethered.UI()
 
     _static.ImageTransparency = 0
     TweenService:Create(_static, TweenInfo.new(1/2), {ImageTransparency = 0.925}):Play()
+
+    task.wait(4)
+
+    -- Seconds the message run takes to write: each character takes 1/45s
+    -- (1/4s for punctuation) and each message pauses for two seconds,
+    -- matching the writing loop below
+    local MSG_DURATION = 0
+    for _, msg in MSGS do
+        MSG_DURATION += 2
+        for j = 1, #msg do
+            MSG_DURATION += string.find(PUNCTUATION, string.sub(msg, j, j), 1, true) and 1/4 or 1/45
+        end
+    end
+
+    -- The same Ambience as the Proxy sequence fades in, then drags to half
+    -- speed as the messages unfold, mirroring the second batch there
+    Sounds.Ambience.Volume = 0
+    Sounds.Ambience.PlaybackSpeed = 1
+    Sounds.Ambience:Play()
+    TweenService:Create(Sounds.Ambience, TweenInfo.new(4), {Volume = 1/4}):Play()
+    TweenService:Create(Sounds.Ambience, TweenInfo.new(MSG_DURATION, Enum.EasingStyle.Linear), {PlaybackSpeed = 1/2}):Play()
+
+    -- The ambient drawing noise swells in from silence across the whole run,
+    -- reaching the level the Proxy sequence's second batch of messages ends at
+    Sounds.MadnessStatic.Volume = 0
+    Sounds.MadnessStatic.PlaybackSpeed = 0
+    Sounds.MadnessStatic:Play()
+    TweenService:Create(Sounds.MadnessStatic, TweenInfo.new(MSG_DURATION, Enum.EasingStyle.Linear), {Volume = 1/8, PlaybackSpeed = 4/5}):Play()
+
+    for i, msg in MSGS do
+        Subtitles.Text = ""
+
+        -- Every third message marks a new stage; the camera widens with each
+        local Stage = math.round(i / 3)
+        Camera.FieldOfView = 10 + Stage * 3.75
+
+        for j = 1, #msg do
+            local CurrentCharacter = string.sub(msg, j, j)
+            Subtitles.Text ..= CurrentCharacter
+            Sounds.Click:Play()
+            task.wait(string.find(PUNCTUATION, CurrentCharacter, 1, true) and 1/4 or 1/45)
+        end
+
+        task.wait(2)
+    end
 end
 
 return Tethered

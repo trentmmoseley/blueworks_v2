@@ -152,6 +152,8 @@ local function updateAmbience()
         EnvSounds.Rain.Volume = 0
         EnvSounds.Wind.Volume = 0
 
+        ATM.Density = 0
+
         TheseParticles.Dust.ParticleEmitter.Enabled = false
         TheseParticles.Snow.ParticleEmitter.Enabled = false
         for _, pr in pairs(TheseParticles.Rain:GetChildren()) do
