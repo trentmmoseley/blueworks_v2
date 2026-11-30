@@ -37,12 +37,44 @@ local MSGS       = {
 
 local PUNCTUATION 	   = "!?.,;:"
 
+-- Seconds one line takes to write: each character takes 1/45s (1/4s for
+-- punctuation), markup tags are written instantly, and the line pauses for
+-- two seconds afterward
+local function getLineDuration(line : string) : number
+    local Time = 0
+    local j = 1
+    while j <= #line do
+        local char = string.sub(line, j, j)
+        if char == "<" then
+            local TagEnd = string.find(line, ">", j, true)
+            if TagEnd then
+                j = TagEnd + 1
+                continue
+            end
+        end
+        Time += string.find(PUNCTUATION, char, 1, true) and 1/4 or 1/45
+        j += 1
+    end
+    return Time + 2
+end
+
+-- The line that flashes the static and swaps FSCharacter out for FSTethered
+local FLASH_TRIGGER_MSG = MSGS[16]
+
+-- Seconds the monologue takes from the flash line to the end, so the camera
+-- can zoom back in to an FOV of 10 by the time the monologue finishes
+local FLASH_REMAINING = 0
+for i = 16, #MSGS do
+    FLASH_REMAINING += getLineDuration(MSGS[i])
+end
+
 -- Modules and objects
 local TheGui       = PlayerGui:WaitForChild(script.Parent.Name):FindFirstChild(script.Name)
 local Sounds       = PlayerGui.Sounds.OutOfTime.Tethered
 local Camera       = game.Workspace.CurrentCamera
 
 local _static      = TheGui._static
+local FlashStatic  = TheGui.FlashStatic
 local Subtitles    = TheGui.Subtitles
 
 local EnvSounds    = PlayerGui.Sounds.Environment
@@ -80,6 +112,7 @@ function Tethered.UI()
     FS.Parent = game.Workspace
 
     local FSCharacter = FS:WaitForChild("Character")
+    local FSTethered = FS:WaitForChild("TetheredRig")
 
     local NewAnim = Instance.new("Animation")
     NewAnim.AnimationId = "rbxassetid://16802655621"
@@ -126,15 +159,10 @@ function Tethered.UI()
 
     task.wait(4)
 
-    -- Seconds the message run takes to write: each character takes 1/45s
-    -- (1/4s for punctuation) and each message pauses for two seconds,
-    -- matching the writing loop below
+    -- Seconds the message run takes to write, matching the writing loop below
     local MSG_DURATION = 0
     for _, msg in MSGS do
-        MSG_DURATION += 2
-        for j = 1, #msg do
-            MSG_DURATION += string.find(PUNCTUATION, string.sub(msg, j, j), 1, true) and 1/4 or 1/45
-        end
+        MSG_DURATION += getLineDuration(msg)
     end
 
     -- Spoopy screens: a random few of the ComputerSetup's monitors flicker on
@@ -224,18 +252,72 @@ function Tethered.UI()
     Sounds.MadnessStatic:Play()
     TweenService:Create(Sounds.MadnessStatic, TweenInfo.new(MSG_DURATION, Enum.EasingStyle.Linear), {Volume = 1/8, PlaybackSpeed = 4/5}):Play()
 
+    local Peaked = false
     for i, msg in MSGS do
         Subtitles.Text = ""
 
         -- Every third message marks a new stage; the camera widens with each
-        local Stage = math.round(i / 3)
-        Camera.FieldOfView = 10 + Stage * 3.75
+        -- until the flash line, after which it zooms back in
+        if not Peaked then
+            local Stage = math.round(i / 3)
+            Camera.FieldOfView = 10 + Stage * 3.75
+        end
 
-        for j = 1, #msg do
+        -- The flash line: the FieldOfView peaks, FlashStatic blinks for a
+        -- twentieth of a second, and FSTethered takes FSCharacter's place
+        -- while the Tone sounds again
+        if msg == FLASH_TRIGGER_MSG then
+            Peaked = true
+
+            TweenService:Create(Camera, TweenInfo.new(FLASH_REMAINING, Enum.EasingStyle.Linear), {FieldOfView = 10}):Play()
+
+            task.spawn(function()
+                FlashStatic.Visible = true
+                Sounds.Tone:Play()
+                task.wait(1/20)
+                FlashStatic.Visible = false
+            end)
+
+            -- FSTethered takes FSCharacter's place, facing the camera head-on
+            FSTethered:PivotTo(CFrame.lookAt(FSCharacter:GetPivot().Position, Camera.CFrame.Position))
+            FSCharacter:Destroy()
+
+            local FSHumanoid = FSTethered:FindFirstChildOfClass("Humanoid")
+            if FSHumanoid then
+                local Animator = FSHumanoid:FindFirstChildOfClass("Animator")
+                if not Animator then
+                    Animator = Instance.new("Animator")
+                    Animator.Parent = FSHumanoid
+                end
+
+                local Idle = Instance.new("Animation")
+                Idle.AnimationId = "rbxassetid://86871235948728"
+                local IdleTrack = Animator:LoadAnimation(Idle)
+                IdleTrack.Looped = true
+                IdleTrack:Play()
+                Idle:Destroy()
+            end
+        end
+
+        -- Rich text-friendly: markup tags are written atomically so a tag is
+        -- never displayed half-formed
+        local j = 1
+        while j <= #msg do
             local CurrentCharacter = string.sub(msg, j, j)
+
+            if CurrentCharacter == "<" then
+                local TagEnd = string.find(msg, ">", j, true)
+                if TagEnd then
+                    Subtitles.Text ..= string.sub(msg, j, TagEnd)
+                    j = TagEnd + 1
+                    continue
+                end
+            end
+
             Subtitles.Text ..= CurrentCharacter
             Sounds.Click:Play()
             task.wait(string.find(PUNCTUATION, CurrentCharacter, 1, true) and 1/4 or 1/45)
+            j += 1
         end
 
         task.wait(2)
