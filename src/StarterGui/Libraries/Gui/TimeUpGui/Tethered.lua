@@ -3,6 +3,7 @@ local Tethered   = {}
 -- Services
 local Lighting     = game:GetService("Lighting")
 local Players      = game:GetService("Players")
+local Rand         = Random.new()
 local RepStorage   = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -50,6 +51,12 @@ local SpawnChamber : Model= game.Workspace:WaitForChild("SpawnChamber")
 local VFX          = RepStorage.VFX.TimeUp.Tethered
 local AtmosParts   = RepStorage.VFX.AtmosphericParts
 
+-- The screen template cloned onto each monitor that gets a broadcast
+local ScreensFolder = PlayerGui.Objects.TimeUp.Tethered
+local CharDisplay   = ScreensFolder.CharDisplay
+
+local PlaySound    = require(RepStorage.Modules.Util.PlaySound)
+local Progress     = require(RepStorage.Modules.Util.Math.Progress)
 local SelfDestruct = require(RepStorage.Remotes.SelfDestruct):Client()
 
 -- A new character ends the sequence's ownership of the camera
@@ -130,6 +137,78 @@ function Tethered.UI()
         end
     end
 
+    -- Spoopy screens: a random few of the ComputerSetup's monitors flicker on
+    -- at random intervals with a head bust of the Tethered on-screen
+    local MonoDone  = false
+    local MonoStart = os.clock()
+    task.spawn(function()
+        local ComputerSetup = FS:FindFirstChild("ComputerSetup")
+        if not ComputerSetup then
+            return
+        end
+
+        for _, monitor in ComputerSetup:GetChildren() do
+            if monitor.Name == "MONITOR" and Rand:NextNumber(0, 1) < 0.15 then
+                task.spawn(function()
+                    task.wait(Rand:NextNumber(MSG_DURATION * 0.25, MSG_DURATION))
+
+                    local NewScreen = CharDisplay:Clone()
+                    NewScreen.Parent = ScreensFolder
+                    NewScreen.Adornee = monitor._screen
+
+                    local Rig = NewScreen.Frame.WorldModel.Tethered.Rig
+
+                    -- The viewport camera floats a short distance in front of
+                    -- the Tethered's face for the headshot
+                    local Head = Rig:FindFirstChild("Head")
+                    local ScreenCam = Instance.new("Camera")
+                    ScreenCam.Parent = NewScreen.Frame
+                    NewScreen.Frame.CurrentCamera = ScreenCam
+                    if Head then
+                        ScreenCam.CFrame = CFrame.lookAt(Head.CFrame.Position + Head.CFrame.LookVector * 1.5, Head.CFrame.Position)
+                    end
+
+                    local Humanoid = Rig:FindFirstChildOfClass("Humanoid")
+                    if Humanoid then
+                        local Animator = Humanoid:FindFirstChildOfClass("Animator")
+                        if not Animator then
+                            Animator = Instance.new("Animator")
+                            Animator.Parent = Humanoid
+                        end
+
+                        local Idle = Instance.new("Animation")
+                        Idle.AnimationId = "rbxassetid://12521189409"
+                        local IdleTrack = Animator:LoadAnimation(Idle)
+                        IdleTrack:Play()
+                        Idle:Destroy()
+                    end
+
+                    -- The screen jitters vertically as it settles, through the
+                    -- same BufferV effect used elsewhere in the GUI
+                    local BufferV = Instance.new("StringValue")
+                    BufferV.Name = "_effect"
+                    BufferV.Value = "BufferV"
+                    BufferV:SetAttribute("Val", 1)
+                    BufferV.Parent = NewScreen.Frame
+
+                    NewScreen.Enabled = true
+                    monitor._screen.SurfaceLight.Enabled = true
+
+                    PlaySound(9119968752, "TurnOn", monitor._screen, nil, 1, Rand:NextNumber(0.9, 1.1))
+                    PlaySound(9112823813, "Hiss", monitor._screen, nil, 1, Rand:NextNumber(0.9, 1.1))
+
+                    -- Late in the monologue the screen bursts into static
+                    if Progress(os.clock(), MonoStart, MonoStart + MSG_DURATION) >= 0.75 then
+                        PlaySound(4860560167, "Static", monitor._screen, nil, 2, Rand:NextNumber(0.9, 1.1))
+                    end
+
+                    repeat task.wait() until MonoDone
+                    NewScreen.Enabled = false
+                end)
+            end
+        end
+    end)
+
     -- The same Ambience as the Proxy sequence fades in, then drags to half
     -- speed as the messages unfold, mirroring the second batch there
     Sounds.Ambience.Volume = 0
@@ -161,6 +240,9 @@ function Tethered.UI()
 
         task.wait(2)
     end
+
+    -- The monologue is over: every screen still on goes dark
+    MonoDone = true
 end
 
 return Tethered
