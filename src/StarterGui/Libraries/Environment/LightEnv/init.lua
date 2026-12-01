@@ -153,11 +153,16 @@ local function updateAmbience()
         EnvSounds.Wind.Volume = 0
 
         ATM.Density = 0
+        ATM.Offset = 0
+        ATM.Haze = 0
 
-        TheseParticles.Dust.ParticleEmitter.Enabled = false
-        TheseParticles.Snow.ParticleEmitter.Enabled = false
-        for _, pr in pairs(TheseParticles.Rain:GetChildren()) do
-            pr.Enabled = false
+        Clouds.Cover = 0
+        Clouds.Density = 0
+
+        for _, desc in TheseParticles:GetDescendants() do
+            if desc:IsA("ParticleEmitter") then
+                desc.Enabled = false
+            end
         end
     end
 

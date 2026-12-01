@@ -59,14 +59,12 @@ local function getLineDuration(line : string) : number
 end
 
 -- The line that flashes the static and swaps FSCharacter out for FSTethered
-local FLASH_TRIGGER_MSG = MSGS[16]
+local FLASH_INDEX       = 16
+local FLASH_TRIGGER_MSG = MSGS[FLASH_INDEX]
 
--- Seconds the monologue takes from the flash line to the end, so the camera
--- can zoom back in to an FOV of 10 by the time the monologue finishes
-local FLASH_REMAINING = 0
-for i = 16, #MSGS do
-    FLASH_REMAINING += getLineDuration(MSGS[i])
-end
+-- The peak FieldOfView at the flash line: the maximum the staged widening
+-- would have reached by the final message
+local MAX_FOV = 10 + math.round(#MSGS / 3) * 3.75
 
 -- Modules and objects
 local TheGui       = PlayerGui:WaitForChild(script.Parent.Name):FindFirstChild(script.Name)
@@ -126,8 +124,8 @@ function Tethered.UI()
     Camera.CFrame = CFrame.lookAt(FS.Cams.Cam1.CFrame.Position, FSCharacter.Head.CFrame.Position)
     Camera.FieldOfView = 10
 
-    Lighting.Ambient = Color3.fromRGB(125, 134, 255)
-    Lighting.Brightness = 1
+    Lighting.Ambient = Color3.fromRGB(0, 0, 255)
+    Lighting.Brightness = 0
     Lighting.OutdoorAmbient = Lighting.Ambient
 
     -- The false scene is void of the outside world: the outage flash dies and
@@ -144,13 +142,19 @@ function Tethered.UI()
     EnvSounds.Wind.Volume = 0
 
     Lighting.Atmosphere.Density = 0
+    Lighting.Atmosphere.Offset = 0
+    Lighting.Atmosphere.Haze = 0
 
+    game.Workspace.Terrain.Clouds.Cover = 0
+    game.Workspace.Terrain.Clouds.Density = 0
+
+    -- Every atmospheric particle emitter dies, not just dust, snow, and rain
     local TheseParticles = game.Workspace:FindFirstChild(AtmosParts.Name)
     if TheseParticles then
-        TheseParticles.Dust.ParticleEmitter.Enabled = false
-        TheseParticles.Snow.ParticleEmitter.Enabled = false
-        for _, pr in pairs(TheseParticles.Rain:GetChildren()) do
-            pr.Enabled = false
+        for _, desc in TheseParticles:GetDescendants() do
+            if desc:IsA("ParticleEmitter") then
+                desc.Enabled = false
+            end
         end
     end
 
@@ -184,7 +188,7 @@ function Tethered.UI()
                     NewScreen.Parent = ScreensFolder
                     NewScreen.Adornee = monitor._screen
 
-                    local Rig = NewScreen.Frame.WorldModel.Tethered.Rig
+                    local Rig = NewScreen.Frame.WorldModel.TetheredRig
 
                     -- The viewport camera floats a short distance in front of
                     -- the Tethered's face for the headshot
@@ -257,10 +261,13 @@ function Tethered.UI()
         Subtitles.Text = ""
 
         -- Every third message marks a new stage; the camera widens with each
-        -- until the flash line, after which it zooms back in
+        -- until the flash line peaks it, after which it steps back down to 10
+        -- message by message
         if not Peaked then
             local Stage = math.round(i / 3)
             Camera.FieldOfView = 10 + Stage * 3.75
+        else
+            Camera.FieldOfView = 10 + (MAX_FOV - 10) * (#MSGS - i) / (#MSGS - FLASH_INDEX)
         end
 
         -- The flash line: the FieldOfView peaks, FlashStatic blinks for a
@@ -268,8 +275,7 @@ function Tethered.UI()
         -- while the Tone sounds again
         if msg == FLASH_TRIGGER_MSG then
             Peaked = true
-
-            TweenService:Create(Camera, TweenInfo.new(FLASH_REMAINING, Enum.EasingStyle.Linear), {FieldOfView = 10}):Play()
+            Camera.FieldOfView = MAX_FOV
 
             task.spawn(function()
                 FlashStatic.Visible = true
