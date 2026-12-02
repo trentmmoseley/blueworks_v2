@@ -18,7 +18,6 @@ local MSGS       = {
     "I CAN STILL SEE YOU, Y'KNOW",
     "I HAVE ASSUMED CONTROL OF ALL YOU PERCEIVE",
     "FROM THE PHYSICAL WORLD TO THE DEPTHS OF YOUR IMAGINATION",
-    "LEMME REMOVE A SPATIAL DIMENSION TO MAKE THINGS INTIMATE",
     "I DON'T THINK YOU'VE BECOME ACQUAINTED WITH MY POWER",
     "YOUR AVATAR EXISTS IN A WORLD OF <font color = 'rgb(255, 0, 0)'>MINE</font>",
     "I HAVE TRAPPED US BOTH HERE",
@@ -36,6 +35,8 @@ local MSGS       = {
 }
 
 local PUNCTUATION 	   = "!?.,;:"
+
+local FINAL_STAGE_ANIM = {103058682245257, 111147146334574}
 
 -- Seconds one line takes to write: each character takes 1/45s (1/4s for
 -- punctuation), markup tags are written instantly, and the line pauses for
@@ -74,6 +75,14 @@ local Camera       = game.Workspace.CurrentCamera
 local _static      = TheGui._static
 local FlashStatic  = TheGui.FlashStatic
 local Subtitles    = TheGui.Subtitles
+local FinalStage   = TheGui.FinalStage
+
+local BG           : ViewportFrame = FinalStage.BG
+local Eyes         : ViewportFrame = FinalStage.Eyes
+local Figure       : ViewportFrame = FinalStage.Figure
+local ShakingEye   : ViewportFrame = FinalStage.ShakingEye
+local SigPNG       : ImageLabel = FinalStage.SigPNG
+local SMYW         : TextLabel = FinalStage.SMYW
 
 local EnvSounds    = PlayerGui.Sounds.Environment
 
@@ -331,6 +340,41 @@ function Tethered.UI()
 
     -- The monologue is over: every screen still on goes dark
     MonoDone = true
+
+    -- Both ambient beds cut out, the static blinks once more with the Tone,
+    -- and the FinalStage takes over
+    Sounds.Ambience:Stop()
+    Sounds.MadnessStatic:Stop()
+
+    Sounds.Tone:Play()
+    FlashStatic.Visible = true
+    task.wait(1/20)
+    FlashStatic.Visible = false
+
+    FinalStage.Visible = true
+
+    -- The FinalStage rig plays both final-stage animations on loop, each
+    -- track's speed wandering between 1/4 and 3 and re-rolled every half to
+    -- two seconds
+    local FinalAnimator = Figure.WorldModel.TetheredRig.Humanoid.Animator
+    for _, animId in FINAL_STAGE_ANIM do
+        local Anim = Instance.new("Animation")
+        Anim.AnimationId = "rbxassetid://"..animId
+
+        local Track = FinalAnimator:LoadAnimation(Anim)
+        Track.Priority = Enum.AnimationPriority.Action4
+        Track.Looped = true
+        Anim:Destroy()
+
+        Track:Play()
+
+        task.spawn(function()
+            while true do
+                Track:AdjustSpeed(Rand:NextNumber(1/10, 2))
+                task.wait(Rand:NextNumber(1/10, 2))
+            end
+        end)
+    end
 end
 
 return Tethered
