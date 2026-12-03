@@ -5,6 +5,7 @@ local Lighting     = game:GetService("Lighting")
 local Players      = game:GetService("Players")
 local Rand         = Random.new()
 local RepStorage   = game:GetService("ReplicatedStorage")
+local RunService   = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 -- Player
@@ -375,6 +376,80 @@ function Tethered.UI()
             end
         end)
     end
+
+    -- SMYW cascades like error windows: every half-second to one second a
+    -- copy pops up over the top right of the previous one
+    task.spawn(function()
+        local PrevLabel = SMYW
+        while true do
+            task.wait(Rand:NextNumber(1/30, 1.5))
+
+            local NewLabel = SMYW:Clone()
+            NewLabel.Position = PrevLabel.Position + UDim2.fromScale(1/20, -1/20)
+            NewLabel.Visible = true
+            NewLabel.Parent = SMYW.Parent
+
+            PrevLabel = NewLabel
+        end
+    end)
+
+    -- Every half-second to one second the Eyes viewmodel is cloned and the
+    -- head it contains is pasted over the FinalStage rig's head, each copy
+    -- shifted further down than the previous and remaining visible
+    task.spawn(function()
+        local MainHead = Figure.WorldModel.TetheredRig:FindFirstChild("Head")
+        local EyesVM = Eyes.WorldModel:FindFirstChildOfClass("Model")
+        local HeadOffset = 0
+
+        while true do
+            task.wait(Rand:NextNumber(1/30, 1.5))
+
+            if EyesVM and MainHead then
+                local VMCopy = Eyes:Clone()
+                VMCopy.Parent = Eyes.Parent
+                VMCopy.Visible = true
+
+                VMCopy.Position += UDim2.fromScale(0, HeadOffset / 20)
+
+                HeadOffset += 1
+            end
+        end
+    end)
+
+    -- Four seconds in, ShakingEye clones start popping in at random offsets
+    -- from one another, each jittering like the DetectionGui's eye at
+    -- detection level 3
+    local ShakingEyes = {}
+    RunService.PreRender:Connect(function()
+        for _, entry in ShakingEyes do
+            entry.Clone.Position = entry.OrigPos + UDim2.fromOffset(Rand:NextNumber(-1, 1) * 2.5, Rand:NextNumber(-1, 1) * 2.5)
+        end
+    end)
+
+    task.spawn(function()
+        task.wait(4)
+
+        local PrevPos = ShakingEye.Position
+        while true do
+            task.wait(Rand:NextNumber(1/10, 1.5))
+
+            PrevPos += UDim2.fromScale(Rand:NextNumber(-1/20, 1/20), Rand:NextNumber(-1/20, 1/20))
+
+            local NewEye = ShakingEye:Clone()
+            NewEye.Position = PrevPos
+            NewEye.Visible = true
+            NewEye.Parent = ShakingEye.Parent
+
+            -- Detection level 3's enlarged pupil
+            local EyeModel = NewEye.WorldModel:FindFirstChild("Eye")
+            local Pupil = EyeModel and EyeModel:FindFirstChild("Pupil")
+            if Pupil then
+                Pupil.Size = Vector3.one * 2.125
+            end
+
+            table.insert(ShakingEyes, {Clone = NewEye, OrigPos = PrevPos})
+        end
+    end)
 end
 
 return Tethered
