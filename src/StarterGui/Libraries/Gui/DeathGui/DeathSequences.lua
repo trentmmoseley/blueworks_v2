@@ -145,6 +145,10 @@ local DeathSequences = {
 
     end,
 
+    TETHERED_OOT = function(...)
+
+    end,
+
     DEFAULT          = function(...)
         Sounds.Death:Play()
         Sounds.Sting:Play()

@@ -68,6 +68,12 @@ local FLASH_TRIGGER_MSG = MSGS[FLASH_INDEX]
 -- would have reached by the final message
 local MAX_FOV = 10 + math.round(#MSGS / 3) * 3.75
 
+-- The FinalStage's closing crescendo: after eight seconds SigPNG flashes
+-- thirty times at 1/20s per flash; DeathScream restarts louder thirteen
+-- times across the same window, and every effect peaks at the last flash
+local SCREAM_STEPS = 13
+local PEAK_TIME    = 8 + 30 * (1/20)
+
 -- Modules and objects
 local TheGui       = PlayerGui:WaitForChild(script.Parent.Name):FindFirstChild(script.Name)
 local Sounds       = PlayerGui.Sounds.OutOfTime.Tethered
@@ -98,6 +104,31 @@ local CharDisplay   = ScreensFolder.CharDisplay
 local PlaySound    = require(RepStorage.Modules.Util.PlaySound)
 local Progress     = require(RepStorage.Modules.Util.Math.Progress)
 local SelfDestruct = require(RepStorage.Remotes.SelfDestruct):Client()
+
+-- [[ funcs ]] --
+
+-- Plays a fresh instance of a random Tethered laugh sound alongside a
+-- figure's appearance, so overlapping laughs never cut each other off
+local function playRandomLaugh() : ()
+    local Laughs = {}
+    for _, sound in Sounds:GetChildren() do
+        if sound:IsA("Sound") and string.find(sound.Name, "Laugh") then
+            table.insert(Laughs, sound)
+        end
+    end
+
+    if #Laughs == 0 then
+        return
+    end
+
+    local Laugh = Laughs[Rand:NextInteger(1, #Laughs)]:Clone()
+    Laugh.Parent = Sounds
+    Laugh:Play()
+
+    Laugh.Ended:Once(function()
+        Laugh:Destroy()
+    end)
+end
 
 -- A new character ends the sequence's ownership of the camera
 Player.CharacterAdded:Connect(function()
@@ -342,21 +373,64 @@ function Tethered.UI()
     -- The monologue is over: every screen still on goes dark
     MonoDone = true
 
-    -- Both ambient beds cut out, the static blinks once more with the Tone,
-    -- and the FinalStage takes over
-    Sounds.Ambience:Stop()
-    Sounds.MadnessStatic:Stop()
+    -- Both ambient beds go silent instead of stopping; they swell back up
+    -- once the FinalStage takes over, the static blinks once more with the
+    -- Tone
+    Sounds.Ambience.Volume = 0
+    Sounds.MadnessStatic.Volume = 0
+
+    -- The physical scene goes silent too: the monitors' static and hiss die
+    -- with the ambient beds
+    for _, desc in FS:GetDescendants() do
+        if desc:IsA("Sound") then
+            desc:Stop()
+        end
+    end
 
     Sounds.Tone:Play()
     FlashStatic.Visible = true
     task.wait(1/20)
     FlashStatic.Visible = false
 
+    -- SigPNG stays visible on top of every other FinalStage element, clones
+    -- included
+    SigPNG.ZIndex = 1000
+
     FinalStage.Visible = true
 
+    -- The UI opens with a Tone3 and a laugh for the first figure on stage
+    Sounds.Tone3:Play()
+    playRandomLaugh()
+
+    -- The silenced ambient beds swell back to the volume and speed the
+    -- Proxy scene ends at, peaking at the last SigPNG flash
+    TweenService:Create(Sounds.Ambience, TweenInfo.new(PEAK_TIME, Enum.EasingStyle.Linear), {Volume = 2/3, PlaybackSpeed = 4/3}):Play()
+    TweenService:Create(Sounds.MadnessStatic, TweenInfo.new(PEAK_TIME, Enum.EasingStyle.Linear), {Volume = 2/3, PlaybackSpeed = 4/3}):Play()
+
+    -- DeathScream restarts louder thirteen times across the crescendo,
+    -- peaking at the last SigPNG flash
+    task.spawn(function()
+        for step = 1, SCREAM_STEPS do
+            task.wait(PEAK_TIME / SCREAM_STEPS)
+            Sounds.DeathScream.Volume = (step / SCREAM_STEPS) * 1.5
+            Sounds.DeathScream:Play()
+        end
+    end)
+
+    -- From the four-second mark every effect ramps up in frequency and
+    -- amplitude; intensity starts at 1 and grows linearly from there
+    local Intensifying = false
+    local Intensity    = 1
+
+    RunService.PreRender:Connect(function(dt)
+        if Intensifying then
+            Intensity += dt / 4
+        end
+    end)
+
     -- The FinalStage rig plays both final-stage animations on loop, each
-    -- track's speed wandering between 1/4 and 3 and re-rolled every half to
-    -- two seconds
+    -- track's speed re-rolling faster and over a widening range as the
+    -- intensity grows
     local FinalAnimator = Figure.WorldModel.TetheredRig.Humanoid.Animator
     for _, animId in FINAL_STAGE_ANIM do
         local Anim = Instance.new("Animation")
@@ -371,25 +445,87 @@ function Tethered.UI()
 
         task.spawn(function()
             while true do
-                Track:AdjustSpeed(Rand:NextNumber(1/10, 2))
-                task.wait(Rand:NextNumber(1/10, 2))
+                Track:AdjustSpeed(Rand:NextNumber(1/10, 2 * Intensity))
+                task.wait(Rand:NextNumber(1/10, 2) / Intensity)
             end
         end)
     end
 
-    -- SMYW cascades like error windows: every half-second to one second a
-    -- copy pops up over the top right of the previous one
+    -- After the threshold, Figure clones start popping in at random
+    -- positions around the frame, each playing the same animations faster
+    -- than the last
     task.spawn(function()
-        local PrevLabel = SMYW
+        task.wait(4)
+
+        local CloneCount = 0
         while true do
-            task.wait(Rand:NextNumber(1/30, 1.5))
+            task.wait(Rand:NextNumber(1/30, 1.5) / Intensity)
+
+            CloneCount += 1
+
+            local FigCopy = Figure:Clone()
+            FigCopy.AnchorPoint = Vector2.new(0.5, 0.5)
+            FigCopy.Position = UDim2.fromScale(
+                Rand:NextNumber(0, math.max(0, 1)),
+                Rand:NextNumber(0, math.max(0, 1))
+            )
+            FigCopy.Visible = true
+            FigCopy.Parent = Figure.Parent
+
+            playRandomLaugh()
+
+            -- Each clone runs the same animations faster than the last
+            local CopyAnimator = FigCopy.WorldModel.TetheredRig.Humanoid.Animator
+            for _, animId in FINAL_STAGE_ANIM do
+                local Anim = Instance.new("Animation")
+                Anim.AnimationId = "rbxassetid://"..animId
+
+                local CopyTrack = CopyAnimator:LoadAnimation(Anim)
+                CopyTrack.Priority = Enum.AnimationPriority.Action4
+                CopyTrack.Looped = true
+                Anim:Destroy()
+
+                CopyTrack:Play()
+                CopyTrack:AdjustSpeed(CloneCount)
+            end
+        end
+    end)
+
+    -- SMYW cascades like error windows: each copy continues the previous
+    -- one's trajectory, bouncing off the sides of its frame
+    task.spawn(function()
+        local px, py   = SMYW.Position.X.Scale, SMYW.Position.Y.Scale
+        local Velocity = Vector2.new(1/20, -1/20)
+
+        while true do
+            task.wait(Rand:NextNumber(1/30, 1.5) / Intensity)
+
+            local Step   = Velocity * Intensity
+            local NextPX = px + Step.X
+            local NextPY = py + Step.Y
+
+            -- The label's far corner must stay inside the frame
+            local ParentSize = SMYW.Parent.AbsoluteSize
+            local LimitX = math.max(0, 1 - SMYW.AbsoluteSize.X / ParentSize.X)
+            local LimitY = math.max(0, 1 - SMYW.AbsoluteSize.Y / ParentSize.Y)
+
+            if NextPX < 0 or NextPX > LimitX then
+                Velocity = Vector2.new(-Velocity.X, Velocity.Y)
+                NextPX = math.clamp(NextPX, 0, LimitX)
+            end
+            if NextPY < 0 or NextPY > LimitY then
+                Velocity = Vector2.new(Velocity.X, -Velocity.Y)
+                NextPY = math.clamp(NextPY, 0, LimitY)
+            end
+
+            px, py = NextPX, NextPY
 
             local NewLabel = SMYW:Clone()
-            NewLabel.Position = PrevLabel.Position + UDim2.fromScale(1/20, -1/20)
+            NewLabel.Position = UDim2.fromScale(px, py)
             NewLabel.Visible = true
             NewLabel.Parent = SMYW.Parent
 
-            PrevLabel = NewLabel
+            Sounds.Tone3:Play()
         end
     end)
 
@@ -402,14 +538,14 @@ function Tethered.UI()
         local HeadOffset = 0
 
         while true do
-            task.wait(Rand:NextNumber(1/30, 1.5))
+            task.wait(Rand:NextNumber(1/30, 1.5) / Intensity)
 
             if EyesVM and MainHead then
                 local VMCopy = Eyes:Clone()
                 VMCopy.Parent = Eyes.Parent
                 VMCopy.Visible = true
 
-                VMCopy.Position += UDim2.fromScale(0, HeadOffset / 20)
+                VMCopy.Position += UDim2.fromScale(0, HeadOffset / 20 * Intensity)
 
                 HeadOffset += 1
             end
@@ -422,18 +558,21 @@ function Tethered.UI()
     local ShakingEyes = {}
     RunService.PreRender:Connect(function()
         for _, entry in ShakingEyes do
-            entry.Clone.Position = entry.OrigPos + UDim2.fromOffset(Rand:NextNumber(-1, 1) * 2.5, Rand:NextNumber(-1, 1) * 2.5)
+            entry.Clone.Position = entry.OrigPos + UDim2.fromOffset(Rand:NextNumber(-1, 1) * 2.5 * Intensity, Rand:NextNumber(-1, 1) * 2.5 * Intensity)
         end
     end)
 
     task.spawn(function()
         task.wait(4)
 
+        -- The four-second threshold: every effect begins intensifying
+        Intensifying = true
+
         local PrevPos = ShakingEye.Position
         while true do
-            task.wait(Rand:NextNumber(1/10, 1.5))
+            task.wait(Rand:NextNumber(1/10, 1.5) / Intensity)
 
-            PrevPos += UDim2.fromScale(Rand:NextNumber(-1/20, 1/20), Rand:NextNumber(-1/20, 1/20))
+            PrevPos += UDim2.fromScale(Rand:NextNumber(-1/20, 1/20) * Intensity, Rand:NextNumber(-1/20, 1/20) * Intensity)
 
             local NewEye = ShakingEye:Clone()
             NewEye.Position = PrevPos
@@ -450,6 +589,39 @@ function Tethered.UI()
             table.insert(ShakingEyes, {Clone = NewEye, OrigPos = PrevPos})
         end
     end)
+
+    task.wait(8)
+
+    for i = 1, 30 do
+        task.wait(1/20)
+        SigPNG.Visible = not SigPNG.Visible
+    end
+
+    -- The crescendo peaks with the last flash: the scream cuts out at full
+    -- blast
+    Sounds.DeathScream.Volume = 2
+    Sounds.DeathScream:Stop()
+
+    -- Immediately after, every sound the client can hear ceases, before the
+    -- FinalStage's elements go invisible
+    for _, root in {PlayerGui, game.Workspace} do
+        for _, desc in root:GetDescendants() do
+            if desc:IsA("Sound") then
+                desc:Stop()
+            end
+        end
+    end
+
+    for _, part in FinalStage:GetDescendants() do
+        part.Visible = false
+    end
+
+    FinalStage.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    task.wait(1/20)
+    FinalStage.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+
+    task.wait(2)
+    SelfDestruct:Fire("TETHERED_OOT")
 end
 
 return Tethered
