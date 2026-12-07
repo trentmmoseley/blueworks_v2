@@ -21,6 +21,12 @@ local BootBG		 = BootScreen.Background
 local BGElements	 = BootBG.WorldModel:WaitForChild("BGElements")
 local BGGrid		 = BGElements:WaitForChild("BGGrid").Texture
 
+local Title 		 = BootScreen.TitleScreen
+local Logo 		 	 : ImageLabel = Title.Logo
+local Blueworks 	 : TextLabel = Title.Blueworks
+local ButtonPrompt 	 : TextLabel = Title.ButtonPrompt
+local ByKrabb 		 : TextLabel = Title.ByKrabb
+
 local Signature 	 = BootScreen.Signature.Signature
 
 local SettingsService = _G.Knit.GetService("SettingsService")
@@ -56,7 +62,7 @@ local function runSequence(character : Model) : ()
 
 	-- [[ boot screen ]] --
 
-	task.wait(3)
+	task.wait(1.5)
 	BootScreen.Visible = true
 	_effects:CreateBuffer(BootScreen, 3)
 	Frame._static.Visible = true
@@ -109,6 +115,8 @@ local function runSequence(character : Model) : ()
 	end
 	task.wait(1/40)
 	TweenService:Create(Frame._static, TweenInfo.new(1/16), {ImageTransparency = 1}):Play()
+
+	task.wait(3)
 
 	-- The sequence has fully stopped; only now is the join acknowledged
 	GridScroll:Disconnect()
