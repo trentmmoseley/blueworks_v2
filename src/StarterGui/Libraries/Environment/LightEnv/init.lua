@@ -137,8 +137,8 @@ local function updateAmbience()
         sound:FindFirstChildOfClass("EqualizerSoundEffect").Enabled = not isOutside
     end
 
-    -- Lost players (Time Up sequences) hear nothing at all
-    if Player:GetAttribute("Lost") == true then
+    -- Lost players (Time Up sequences) and players on the start screen hear no ambience
+    if Player:GetAttribute("Lost") == true or Player:GetAttribute("justJoined") == true then
         EnvSounds.AmbienceOutdoor.Volume = 0
         EnvSounds.AmbienceIndoor.Volume = 0
         EnvSounds.Rain.Volume = 0
@@ -220,12 +220,12 @@ local function updateLighting()
         CC.TintColor = NV_DEFAULT
     end
 
-    -- Lighting if applicable (silent for Lost players)
-    if os.clock() >= NextLightning and WVal.Value == "STORMY" and Player:GetAttribute("Lost") ~= true then
+    -- Lighting if applicable (silent for Lost players and start screen)
+    if os.clock() >= NextLightning and WVal.Value == "STORMY" and Player:GetAttribute("Lost") ~= true and Player:GetAttribute("justJoined") ~= true then
         NextLightning = os.clock() + Rand:NextNumber(5, 45)
 
         task.delay(Rand:NextNumber() * 10, function()
-            if Player:GetAttribute("Lost") == true then return end
+            if Player:GetAttribute("Lost") == true or Player:GetAttribute("justJoined") == true then return end
             if Character:GetAttribute("beingBrainwashed") == true then return end
 
             local ChosenSound = THUNDER_SOUNDS[math.random(1, #THUNDER_SOUNDS)]
@@ -306,6 +306,24 @@ function LightEnv.Function()
             if sound:IsA("Sound") and sound.Name == "Thunder" then
                 sound:Stop()
             end
+        end
+    end)
+
+    -- Silence all ambience while justJoined is true; restore immediately when cleared
+    Player:GetAttributeChangedSignal("justJoined"):Connect(function()
+        if Player:GetAttribute("justJoined") == true then
+            EnvSounds.AmbienceOutdoor.Volume = 0
+            EnvSounds.AmbienceIndoor.Volume = 0
+            EnvSounds.Rain.Volume = 0
+            EnvSounds.Wind.Volume = 0
+
+            for _, sound : Sound in PlayerGui:GetChildren() do
+                if sound:IsA("Sound") and sound.Name == "Thunder" then
+                    sound:Stop()
+                end
+            end
+        else
+            updateAmbience()
         end
     end)
 

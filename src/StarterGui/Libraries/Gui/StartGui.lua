@@ -5,6 +5,7 @@ local Players        = game:GetService("Players")
 local Rand 			 = Random.new()
 local RunService 	 = game:GetService("RunService")
 local TweenService   = game:GetService("TweenService")
+local UIS            = game:GetService("UserInputService")
 
 -- Players
 local Player         = Players.LocalPlayer
@@ -21,7 +22,7 @@ local BootBG		 = BootScreen.Background
 local BGElements	 = BootBG.WorldModel:WaitForChild("BGElements")
 local BGGrid		 = BGElements:WaitForChild("BGGrid").Texture
 
-local Title 		 = BootScreen.TitleScreen
+local Title 		 = Frame.TitleScreen
 local Logo 		 	 : ImageLabel = Title.Logo
 local Blueworks 	 : TextLabel = Title.Blueworks
 local ButtonPrompt 	 : TextLabel = Title.ButtonPrompt
@@ -35,6 +36,19 @@ local _effects 	 	 = require(PlayerGui.Libraries.Gui._EFFECTS)
 -- Vars and consts
 local MAX_LTR_OFFSET = 20
 local MIN_LTR_OFFSET = 5
+local VALID_INPUTS   = {
+	[Enum.UserInputType.Keyboard]     = true,
+	[Enum.UserInputType.MouseButton1] = true,
+	[Enum.UserInputType.MouseButton2] = true,
+	[Enum.UserInputType.MouseButton3] = true,
+	[Enum.UserInputType.Touch]        = true,
+	[Enum.UserInputType.Gamepad1]     = true,
+	[Enum.UserInputType.Gamepad2]     = true,
+	[Enum.UserInputType.Gamepad3]     = true,
+	[Enum.UserInputType.Gamepad4]     = true,
+}
+
+local isRunning      = false
 
 -- [[ funcs ]] --
 
@@ -117,18 +131,73 @@ local function runSequence(character : Model) : ()
 	TweenService:Create(Frame._static, TweenInfo.new(1/16), {ImageTransparency = 1}):Play()
 
 	task.wait(3)
-
-	-- The sequence has fully stopped; only now is the join acknowledged
 	GridScroll:Disconnect()
+
+	-- [[ stage 3: title screen ]] --
+	local Stage3Sounds = Sounds and Sounds:FindFirstChild("Stage3")
+
+	if Stage3Sounds and Stage3Sounds:FindFirstChild("CameraNavigate") then
+		Stage3Sounds.CameraNavigate:Play()
+	end
+
+	_effects:CreateBuffer(Title, 1)
+	Title.Visible = true
+	TweenService:Create(Frame, TweenInfo.new(7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 1}):Play()
+
+	local Device = Player:GetAttribute("Device")
+	ButtonPrompt.Text = Device == "Mobile" and "Tap anywhere to begin" or "Press any button to begin"
+	ButtonPrompt.TextTransparency = 0
+	ButtonPrompt.TextStrokeTransparency = 0
+
+	local PromptPulse = TweenService:Create(
+		ButtonPrompt,
+		TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{TextTransparency = 1, TextStrokeTransparency = 1}
+	)
+	PromptPulse:Play()
+
+	-- Exiting start screen on any button/tap input
+	local InputConn : RBXScriptConnection?
+	InputConn = UIS.InputBegan:Connect(function(input : InputObject, gpe : boolean)
+		if gpe or not VALID_INPUTS[input.UserInputType] then
+			return
+		end
+
+		if InputConn then
+			InputConn:Disconnect()
+			InputConn = nil
+		end
+
+		SettingsService.UpdateSetting:Fire("justJoined", false)
+	end)
+
+	while Player:GetAttribute("justJoined") do
+		Player:GetAttributeChangedSignal("justJoined"):Wait()
+	end
+
+	if InputConn then
+		InputConn:Disconnect()
+		InputConn = nil
+	end
+
+	PromptPulse:Cancel()
+	if Stage3Sounds and Stage3Sounds:FindFirstChild("ButtonPress") then
+		Stage3Sounds.ButtonPress:Play()
+	end
+	_effects:CreateBuffer(Title, 1)
+	task.wait(0.075)
+
+	Title.Visible = false
 	TheGui.Enabled = false
-	SettingsService.UpdateSetting:Fire("justJoined", false)
+	isRunning = false
 end
 
 -- Main function
 function StartScreen.Function()
 	-- The sequence initiates when a character loads with justJoined set
 	local function onCharacter(character : Model) : ()
-		if Player:GetAttribute("justJoined") == true then
+		if not isRunning and Player:GetAttribute("justJoined") == true then
+			isRunning = true
 			runSequence(character)
 		end
 	end
