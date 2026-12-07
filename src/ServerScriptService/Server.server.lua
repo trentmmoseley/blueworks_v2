@@ -33,16 +33,3 @@ game.Workspace.DescendantAdded:Connect(function(prompt)
 		handlePrompt(prompt)
 	end
 end)
-
--- [[ Server logic ]] --
-_G.Knit.GetService("MapService"):Interactables()
--- local Proxy = _G.Knit.GetService("NPCService"):CreateNPC("Proxy", CFrame.new(20, 10, 0))
-local Tethered = _G.Knit.GetService("NPCService"):CreateNPC("Tethered", CFrame.new(-20, 10, 0))
-
-repeat task.wait(4) until #game.Teams.Squadmates:GetPlayers() > 0
-
--- Teams vote on their dispatch spawns before the round begins
-_G.Knit.GetService("RoundService"):SpawnVoting()
-
-local Winner, Outcome = _G.Knit.GetService("RoundService"):Classic()
-warn(Winner, Outcome)

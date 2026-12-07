@@ -24,20 +24,25 @@ local isCrit         = false
 -- [[ funcs ]] --
 
 -- Gets stamina
-local function getStamina() : number
+local function getStamina() : number?
     return Character:GetAttribute("Stamina")
 end
 
 -- Manages UI
 local function manageUI()
-    local STAMINA = getStamina()
+    local STAMINA     = getStamina()
+    local MAX_STAMINA = Character:GetAttribute("MaxStamina")
+    if not STAMINA or not MAX_STAMINA or MAX_STAMINA <= 0 then
+        return
+    end
 
     -- Amount
-    TweenService:Create(Bar.Amount, TweenInfo.new(1/4), {Size = UDim2.fromScale(STAMINA / Character:GetAttribute("MaxStamina"), 1), Position = UDim2.fromScale(1 - (STAMINA / Character:GetAttribute("MaxStamina")), 0)}):Play()
+    local Ratio = math.clamp(STAMINA / MAX_STAMINA, 0, 1)
+    TweenService:Create(Bar.Amount, TweenInfo.new(1/4), {Size = UDim2.fromScale(Ratio, 1), Position = UDim2.fromScale(1 - Ratio, 0)}):Play()
 
     -- Visibility
     local TI = TweenInfo.new(1/2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-    local doVis = STAMINA < Character:GetAttribute("MaxStamina")
+    local doVis = STAMINA < MAX_STAMINA
     isCrit = STAMINA < MMT_SETTINGS.RUN.MinStamina
 
     for _, part : UIStroke | Frame in Bar:GetChildren() do
@@ -52,9 +57,8 @@ end
 -- Main function
 function StaminaBar.Function()
     manageUI()
-    Character:GetAttributeChangedSignal("Stamina"):Connect(function()
-        manageUI()
-    end)
+    Character:GetAttributeChangedSignal("Stamina"):Connect(manageUI)
+    Character:GetAttributeChangedSignal("MaxStamina"):Connect(manageUI)
 
     -- On death
     Player.Changed:Connect(function()

@@ -145,6 +145,7 @@ function MovementClass:Step(dt)
     end
 
     local MmtInfo = MMT_SETTINGS[MovementType]
+    if not MmtInfo then return end -- movement never initialized (spectators skip Start)
 
     if os.clock() >= self.NextPosCheck then
         self.NextPosCheck = os.clock() + (self.Player and POS_INTERVAL or NPC_POS_INTERVAL)

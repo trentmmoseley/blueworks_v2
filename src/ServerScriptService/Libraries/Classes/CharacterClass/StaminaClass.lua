@@ -82,6 +82,7 @@ function StamClass:Step(dt)
     local MovementType = self.Character:GetAttribute("MovementType")
 
     local MmtInfo = MMT_SETTINGS[(not isMoving and MovementType == "RUN") and "WALK" or MovementType]
+    if not MmtInfo then return end -- stamina never initialized (spectators skip Start)
 
     local energyBoost = self.CharacterClass.EffectClass:Check("Energy Boost")
     self:SetStamina(not energyBoost and (MmtInfo.StaminaRegen * dt * (not isMoving and 1.25 or 1)) or self.MaxStamina, not energyBoost)
