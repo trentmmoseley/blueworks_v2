@@ -15,8 +15,9 @@ local SetsService      =  Knit.CreateService({
 local SETTINGS         = {
     inGame             = {false, false}, -- default value, is changeable
     isChatting         = {false, true},
+    isReady            = {true, true},
+    justJoined         = {false, true},
     onChatCD           = {false, true},
-    justJoined         = {true, true},
 }
 
 -- [[ funcs ]] --
