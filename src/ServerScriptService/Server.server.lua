@@ -33,3 +33,16 @@ game.Workspace.DescendantAdded:Connect(function(prompt)
 		handlePrompt(prompt)
 	end
 end)
+
+-- [[ GAME LOGIC ]] --
+local RoundService = _G.Knit.GetService("RoundService")
+
+while true do
+	RoundService:WaitForPlayers()
+	local IntSuccess = RoundService:Intermission()
+	if IntSuccess == true then
+		print("Move on")
+	else
+		print("lobby empty")
+	end
+end

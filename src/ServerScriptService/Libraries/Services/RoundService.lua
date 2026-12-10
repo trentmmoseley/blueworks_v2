@@ -109,6 +109,56 @@ function RoundService:NodeProgress() : number
     return 1 - GameValues.Numbers.NodesLeft.Value / math.max(GameValues.Numbers.NodesLeft:GetAttribute("Init"), 1)
 end
 
+-- Counts ready players
+function RoundService:GetReadyPlayers() : {}
+    local Plrs = {}
+
+    for _, plr in game.Teams.Spectators:GetPlayers() do
+        if plr:GetAttribute("isReady") == true and plr:GetAttribute("justJoined") ~= true then
+            table.insert(Plrs, plr)
+        end
+    end
+
+    return Plrs
+end
+
+-- Waits for players
+function RoundService:WaitForPlayers() : ()
+    local WaitConn = nil
+    Status.Value = "Waiting for players..."
+    
+    WaitConn = RunService.PreSimulation:Connect(function(dt)
+        if #self:GetReadyPlayers() > 0 then
+            WaitConn:Disconnect()
+            WaitConn = nil
+        end
+    end)
+
+    repeat task.wait() until not WaitConn
+end
+
+-- Intermission
+function RoundService:Intermission() : boolean
+    TimeLeft.Value = 30
+    Status.Value = "Intermission"
+    
+    local WaitConn = nil
+    WaitConn = RunService.PreSimulation:Connect(function(dt)
+        TimeLeft.Value = math.max(TimeLeft.Value - dt, 0)
+        if #self:GetReadyPlayers() > 0 then
+            if TimeLeft.Value == 0 then
+                WaitConn:Disconnect()
+                WaitConn = nil
+                return true
+            end
+        else
+            WaitConn:Disconnect()
+            WaitConn = nil
+            return false
+        end
+    end)
+end
+
 -- Spawn voting
 function RoundService:SpawnVoting() : ()
     self.Map = game.Workspace:FindFirstChild("Playspace")
